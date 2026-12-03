@@ -2202,7 +2202,7 @@
                   <li><a class="" href="../../nodes/nodes/nodes-sno-worker-nodes.html">Adding worker nodes to single-node OpenShift clusters</a></li>              </ul>
             </li>
             <li><a class="" href="../../nodes/nodes-dashboard-using.html">Node metrics dashboard</a></li>
-            <li><a class="" href="../../nodes/nodes-sigstore-using.html">Manage secure signatures with sigstore</a></li>
+            <li><a class="" href="../../nodes/nodes-sigstore-using.html">Manage secure signatures with Sigstore</a></li>
       </ul>
     </li>
     <li class="nav-header"><a class="" href="javascript:void(0);" data-toggle="collapse" data-target="#topicGroup28"><span id="tgSpan28" class="fa fa-angle-right"></span>Windows Container Support for OpenShift</a>
@@ -3473,23 +3473,6 @@
 <div class="paragraph _abstract">
 <p>The trust-manager operand simplifies the distribution of certificate authority (CA) certificates across OpenShift Container Platform clusters. As an administrator, you can configure the operand according to the cluster requirements and manage trust bundles efficiently.</p>
 </div>
-<div class="admonitionblock important">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-important" title="Important"></i>
-</td>
-<td class="content">
-<div class="paragraph">
-<p>Distributing certificates by using trust manager is a Technology Preview feature only. Technology Preview features are not supported with Red&#160;Hat production service level agreements (SLAs) and might not be functionally complete. Red Hat does not recommend using them in production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.</p>
-</div>
-<div class="paragraph">
-<p>For more information about the support scope of Red Hat Technology Preview features, see <a href="https://access.redhat.com/support/offerings/techpreview/">Technology Preview Features Support Scope</a>.</p>
-</div>
-</td>
-</tr>
-</table>
-</div>
 <div class="paragraph">
 <p>The trust-manager operand provides the following benefits:</p>
 </div>
@@ -3512,6 +3495,9 @@
 </li>
 </ul>
 </div>
+<div class="paragraph">
+<p>After you install the <code>trust-manager</code> operand, you can configure how the operand filters certificates, where it writes <code>Bundle</code> targets, how it issues the validating webhook TLS certificate, how labels and annotations appear on that TLS <code>Secret</code> object, how cluster TLS security profiles apply to the webhook, and which network policies the Operator creates for <code>trust-manager</code> pods.</p>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -3519,23 +3505,6 @@
 <div class="sectionbody">
 <div class="paragraph _abstract">
 <p>You can install the trust-manager operand to enable the automated distribution of trust bundles across your cluster namespaces. The trust-manager operand is not installed by default.</p>
-</div>
-<div class="admonitionblock important">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-important" title="Important"></i>
-</td>
-<td class="content">
-<div class="paragraph">
-<p>Distributing certificates by using trust manager is a Technology Preview feature only. Technology Preview features are not supported with Red&#160;Hat production service level agreements (SLAs) and might not be functionally complete. Red Hat does not recommend using them in production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.</p>
-</div>
-<div class="paragraph">
-<p>For more information about the support scope of Red Hat Technology Preview features, see <a href="https://access.redhat.com/support/offerings/techpreview/">Technology Preview Features Support Scope</a>.</p>
-</div>
-</td>
-</tr>
-</table>
 </div>
 <div class="ulist">
 <div class="title">Prerequisites</div>
@@ -3706,23 +3675,6 @@ trust-manager-547bb59b4b-hd6mv    1/1     Running   0          24s</span></code>
 <div class="paragraph">
 <p>If you configure your trust bundle to use the default CAs, you do not need to manually provision the source certificates. The controller reads them from the <code>cert-manager-operator-trusted-ca-bundle</code> ConfigMap, which is injected by the Cluster Network Operator (CNO) during the Operator installation.</p>
 </div>
-<div class="admonitionblock important">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-important" title="Important"></i>
-</td>
-<td class="content">
-<div class="paragraph">
-<p>Distributing certificates by using trust manager is a Technology Preview feature only. Technology Preview features are not supported with Red&#160;Hat production service level agreements (SLAs) and might not be functionally complete. Red Hat does not recommend using them in production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.</p>
-</div>
-<div class="paragraph">
-<p>For more information about the support scope of Red Hat Technology Preview features, see <a href="https://access.redhat.com/support/offerings/techpreview/">Technology Preview Features Support Scope</a>.</p>
-</div>
-</td>
-</tr>
-</table>
-</div>
 <div class="ulist">
 <div class="title">Prerequisites</div>
 <ul>
@@ -3868,6 +3820,777 @@ example-bundle   1      4m25s</span></code></pre>
 </div>
 </div>
 <div class="sect1">
+<h2 id="cert-manager-trust-manager-target-namespaces_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-target-namespaces_cert-manager-trust-manager"></a>Restricting Bundle target namespaces</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>You can limit the namespaces in which the <code>trust-manager</code> operand writes <code>Bundle</code> targets so that certificates are distributed only to approved namespaces.</p>
+</div>
+<div class="paragraph">
+<p>If you do not set a list, <code>trust-manager</code> writes targets in all namespaces that match the <code>Bundle</code> <code>namespaceSelector</code> field, which is the default behavior.</p>
+</div>
+<div class="paragraph">
+<p>When you set <code>spec.trustManagerConfig.targetNamespaces</code>, <code>trust-manager</code> writes <code>Bundle</code> targets only in the listed namespaces. Trust sources continue to be read from <code>spec.trustManagerConfig.trustNamespace</code>. Namespaces that do not exist yet, or that are terminating, are skipped until they become active. The <code>TrustManager</code> CR can still report <code>Ready</code> while some listed namespaces are pending.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Removing a namespace from <code>targetNamespaces</code> does not delete existing target <code>ConfigMap</code> or <code>Secret</code> objects in that namespace. You must delete those objects manually if you no longer need them.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have enabled the <code>TrustManager</code> add-on and created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see "Install the trust-manager operand".</p>
+</li>
+<li>
+<p>The namespaces that you want to list already exist, or you accept that missing namespaces are skipped until they are created.</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Edit the <code>TrustManager</code> CR by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc edit trustmanagers.operator.openshift.io cluster</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Configure the <code>spec.trustManagerConfig.targetNamespaces</code> field, as shown in the following example:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span>
+    <span class="na">targetNamespaces</span><span class="pi">:</span>
+    <span class="pi">-</span> <span class="s">app-frontend</span>
+    <span class="pi">-</span> <span class="s">app-backend</span>
+<span class="c1"># ...</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>After the changes are applied, the cert-manager Operator for Red Hat OpenShift updates the <code>trust-manager</code> operand so that <code>Bundle</code> targets are written only in the listed namespaces.</p>
+</div>
+</li>
+</ol>
+</div>
+<div class="olist arabic">
+<div class="title">Verification</div>
+<ol class="arabic">
+<li>
+<p>Confirm that the operand is <code>Ready</code> by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc get trustmanager cluster <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.conditions[?(@.type=="Ready")]}'</span> | jq</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Create or update a <code>Bundle</code> object whose <code>namespaceSelector</code> matches both an allowed namespace and a namespace that is not listed in <code>targetNamespaces</code>. Verify that the target object appears only in the allowed namespace.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="cert-manager-trust-manager-filter-non-ca-certs_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-filter-non-ca-certs_cert-manager-trust-manager"></a>Filter non-CA certificates from trust bundles</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>By default, the <code>trust-manager</code> operand includes only certificates that have the X.509 <code>basicConstraints</code> CA bit set when it builds trust bundles. You can configure the operand to include non-CA certificates.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 1. Values for <code>filterNonCACerts</code></caption>
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Value</th>
+<th class="tableblock halign-left valign-top">Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Enabled</code> (default)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Only certificates with the CA bit set are included in bundles.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>Disabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Non-CA certificates are also included in bundles.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have enabled the <code>TrustManager</code> add-on and created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see <a href="../../security/cert_manager_operator/cert-manager-trust-manager.html#cert-manager-trust-manager-install_cert-manager-trust-manager">Install the trust-manager operand</a>.</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Edit the <code>TrustManager</code> CR by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc edit trustmanagers.operator.openshift.io cluster</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Set <code>spec.trustManagerConfig.filterNonCACerts</code>. The following example keeps the default filtering behavior:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span>
+    <span class="na">filterNonCACerts</span><span class="pi">:</span> <span class="s">Enabled</span>
+<span class="c1"># ...</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>To include non-CA certificates in bundles, set the field to <code>Disabled</code>.</p>
+</div>
+</li>
+</ol>
+</div>
+<div class="ulist">
+<div class="title">Verification</div>
+<ul>
+<li>
+<p>Confirm that the <code>trust-manager</code> deployment includes the matching argument when the policy is <code>Enabled</code> by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get deploy trust-manager <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.template.spec.containers[0].args}'</span> | jq</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The output includes <code>--filter-non-ca-certs=true</code> when <code>filterNonCACerts</code> is <code>Enabled</code>.</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="cert-manager-trust-manager-webhook-tls-con_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-webhook-tls-con_cert-manager-trust-manager"></a>Configuring the trust-manager webhook TLS certificate</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>You can configure the cert-manager <code>Certificate</code> object that issues the serving TLS material for the <code>trust-manager</code> validating webhook. You can adjust the certificate settings and the resources that the Operator creates to support it.</p>
+</div>
+<div class="paragraph">
+<p>The cert-manager Operator for Red Hat OpenShift creates a cert-manager <code>Certificate</code> object named <code>trust-manager</code> in the <code>cert-manager</code> namespace. That certificate issues the serving TLS material stored in the <code>trust-manager-tls</code> <code>Secret</code> object for the <code>trust-manager</code> validating webhook.</p>
+</div>
+<div class="paragraph">
+<p>You can configure the webhook certificate by using <code>spec.trustManagerConfig.webhookTLS</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>certManager</code> controls duration, renew-before, private key settings, signature algorithm, and the issuer reference.</p>
+</li>
+<li>
+<p><code>approverPolicy.bootstrapResources</code> controls whether the Operator creates a <code>CertificateRequestPolicy</code> object and related RBAC so that cert-manager <code>approver-policy</code> can approve the webhook <code>CertificateRequest</code> object. The default value is <code>Enabled</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>When <code>webhookTLS.certManager</code> is unset, the Operator creates and uses a self-signed <code>Issuer</code> object in the <code>cert-manager</code> namespace and applies cert-manager defaults for unset certificate fields.</p>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>If you set <code>approverPolicy.bootstrapResources</code> to <code>Enabled</code>, cert-manager <code>approver-policy</code> must be installed. If the <code>CertificateRequestPolicy</code> custom resource definition (CRD) is missing while bootstrap is enabled, <code>TrustManager</code> reconciliation fails until you install <code>approver-policy</code> or set <code>bootstrapResources</code> to <code>Disabled</code>.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="sect2">
+<h3 id="cert-manager-trust-manager-webhook-tls-certificate_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-webhook-tls-certificate_cert-manager-trust-manager"></a>Configuring certificate duration and private key settings</h3>
+<div class="paragraph _abstract">
+<p>You can configure the validity period, renewal window, private key settings, and signature algorithm of the webhook TLS certificate.</p>
+</div>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have enabled the <code>TrustManager</code> add-on and created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see <a href="../../security/cert_manager_operator/cert-manager-trust-manager.html#cert-manager-trust-manager-install_cert-manager-trust-manager">Install the trust-manager operand</a>.</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Edit the <code>TrustManager</code> CR by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc edit trustmanagers.operator.openshift.io cluster</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Configure <code>spec.trustManagerConfig.webhookTLS.certManager</code>, as shown in the following example:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span>
+    <span class="na">webhookTLS</span><span class="pi">:</span>
+      <span class="na">certManager</span><span class="pi">:</span>
+        <span class="na">certificateDuration</span><span class="pi">:</span> <span class="s">8760h</span>
+        <span class="na">certificateRenewBefore</span><span class="pi">:</span> <span class="s">720h</span>
+        <span class="na">privateKeyAlgorithm</span><span class="pi">:</span> <span class="s">ECDSA</span>
+        <span class="na">privateKeySize</span><span class="pi">:</span> <span class="m">256</span>
+        <span class="na">privateKeyRotationPolicy</span><span class="pi">:</span> <span class="s">Always</span>
+        <span class="na">certificateSignatureAlgorithm</span><span class="pi">:</span> <span class="s">ECDSAWithSHA256</span>
+      <span class="na">approverPolicy</span><span class="pi">:</span>
+        <span class="na">bootstrapResources</span><span class="pi">:</span> <span class="s">Enabled</span>
+<span class="c1"># ...</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>where:</p>
+</div>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><code>certificateDuration</code></dt>
+<dd>
+<p>Optional. Requested validity period of the webhook TLS certificate. The minimum value is <code>1h</code>. When unset, cert-manager uses its default duration.</p>
+</dd>
+<dt class="hdlist1"><code>certificateRenewBefore</code></dt>
+<dd>
+<p>Optional. How long before expiry cert-manager renews the certificate. The minimum value is <code>5m</code>. The value must be less than <code>certificateDuration</code>, or less than <code>2160h</code> when <code>certificateDuration</code> is unset.</p>
+</dd>
+<dt class="hdlist1"><code>privateKeyAlgorithm</code></dt>
+<dd>
+<p>Optional. Allowed values are <code>RSA</code>, <code>ECDSA</code>, and <code>Ed25519</code>. The default value is <code>Ed25519</code>.</p>
+</dd>
+<dt class="hdlist1"><code>privateKeySize</code></dt>
+<dd>
+<p>Optional. For <code>RSA</code>, allowed values are <code>2048</code>, <code>4096</code>, and <code>8192</code>. For <code>ECDSA</code>, allowed values are <code>256</code>, <code>384</code>, and <code>521</code>. Ignored for <code>Ed25519</code>.</p>
+</dd>
+<dt class="hdlist1"><code>privateKeyRotationPolicy</code></dt>
+<dd>
+<p>Optional. Allowed values are <code>Always</code> and <code>Never</code>. The default value is <code>Always</code>.</p>
+</dd>
+<dt class="hdlist1"><code>certificateSignatureAlgorithm</code></dt>
+<dd>
+<p>Optional. Must match the private key algorithm. The default value is <code>PureEd25519</code>.</p>
+</dd>
+<dt class="hdlist1"><code>approverPolicy.bootstrapResources</code></dt>
+<dd>
+<p>Optional. Set to <code>Enabled</code> to create the webhook <code>CertificateRequestPolicy</code> object and related RBAC, or <code>Disabled</code> to skip and remove those resources. The default value is <code>Enabled</code>.</p>
+</dd>
+</dl>
+</div>
+</li>
+</ol>
+</div>
+<div class="olist arabic">
+<div class="title">Verification</div>
+<ol class="arabic">
+<li>
+<p>Confirm that the webhook <code>Certificate</code> object reflects your settings by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get certificate trust-manager <span class="nt">-o</span> yaml</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Confirm that the <code>trust-manager-tls</code> <code>Secret</code> object exists and is referenced by the validating webhook configuration.</p>
+</li>
+</ol>
+</div>
+</div>
+<div class="sect2">
+<h3 id="cert-manager-trust-manager-webhook-tls-issuer_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-webhook-tls-issuer_cert-manager-trust-manager"></a>Configuring a custom Issuer or ClusterIssuer for webhook TLS</h3>
+<div class="paragraph _abstract">
+<p>You can point the webhook <code>Certificate</code> object at a different <code>Issuer</code> or <code>ClusterIssuer</code> object by setting <code>spec.trustManagerConfig.webhookTLS.certManager.issuerRef</code>.</p>
+</div>
+<div class="paragraph">
+<p>When you set a custom issuer reference:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The Operator does not create the self-signed bootstrap <code>Issuer</code> object, and deletes that <code>Issuer</code> object if the Operator still manages it.</p>
+</li>
+<li>
+<p>When <code>approverPolicy.bootstrapResources</code> is <code>Enabled</code>, the bootstrapped <code>CertificateRequestPolicy</code> selector uses the same issuer.</p>
+</li>
+</ul>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>The issuer that you reference must store a CA certificate in the <code>ca.crt</code> key of the issued <code>Secret</code> object. An ACME or other public issuer that leaves <code>ca.crt</code> empty prevents <code>inject-ca-from-secret</code> from populating the validating webhook <code>caBundle</code> field, and webhook admission fails.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have enabled the <code>TrustManager</code> add-on and created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see "Install the trust-manager operand".</p>
+</li>
+<li>
+<p>You have created an <code>Issuer</code> or <code>ClusterIssuer</code> object that issues certificates with a CA stored in <code>ca.crt</code>.</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Edit the <code>TrustManager</code> CR by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc edit trustmanagers.operator.openshift.io cluster</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Set <code>spec.trustManagerConfig.webhookTLS.certManager.issuerRef</code>, as shown in the following example that uses a cluster-scoped issuer:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span>
+    <span class="na">webhookTLS</span><span class="pi">:</span>
+      <span class="na">certManager</span><span class="pi">:</span>
+        <span class="na">issuerRef</span><span class="pi">:</span>
+          <span class="na">name</span><span class="pi">:</span> <span class="s">my-webhook-ca</span>
+          <span class="na">kind</span><span class="pi">:</span> <span class="s">ClusterIssuer</span>
+          <span class="na">group</span><span class="pi">:</span> <span class="s">cert-manager.io</span>
+<span class="c1"># ...</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>where:</p>
+</div>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><code>name</code></dt>
+<dd>
+<p>Required. Name of the issuer.</p>
+</dd>
+<dt class="hdlist1"><code>kind</code></dt>
+<dd>
+<p>Optional. Must be <code>Issuer</code> or <code>ClusterIssuer</code>. Defaults to <code>Issuer</code>.</p>
+</dd>
+<dt class="hdlist1"><code>group</code></dt>
+<dd>
+<p>Optional. Must be <code>cert-manager.io</code>. Defaults to <code>cert-manager.io</code>.</p>
+<div class="paragraph">
+<p>If <code>kind</code> is <code>Issuer</code>, the issuer must exist in the <code>cert-manager</code> namespace where the webhook <code>Certificate</code> object is created.</p>
+</div>
+<div class="paragraph">
+<p>After the changes are applied, the cert-manager Operator for Red Hat OpenShift updates the webhook <code>Certificate</code> object to use the referenced issuer and removes the Operator-managed self-signed <code>Issuer</code> object when it no longer applies.</p>
+</div>
+</dd>
+</dl>
+</div>
+</li>
+</ol>
+</div>
+<div class="olist arabic">
+<div class="title">Verification</div>
+<ol class="arabic">
+<li>
+<p>Confirm that the webhook <code>Certificate</code> object references your issuer by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get certificate trust-manager <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.issuerRef}'</span> | jq</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Confirm that the <code>trust-manager-tls</code> <code>Secret</code> object contains <code>tls.crt</code>, <code>tls.key</code>, and <code>ca.crt</code>.</p>
+</li>
+<li>
+<p>Confirm that the validating webhook configuration has a non-empty <code>caBundle</code> field.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="cert-manager-trust-manager-metadata-propagation_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-metadata-propagation_cert-manager-trust-manager"></a>Propagating labels and annotations to the webhook TLS Secret</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>You can apply labels and annotations to the resources that the Operator creates for <code>trust-manager</code>, so that the webhook TLS <code>Secret</code> object carries the metadata that your organization requires.</p>
+</div>
+<div class="paragraph">
+<p>You can use <code>spec.controllerConfig.labels</code> and <code>spec.controllerConfig.annotations</code> to apply metadata to resources that the Operator creates for <code>trust-manager</code>. The Operator also copies those labels and annotations onto the webhook <code>Certificate</code> <code>spec.secretTemplate</code> field so that cert-manager propagates them to the <code>trust-manager-tls</code> <code>Secret</code> object.</p>
+</div>
+<div class="paragraph">
+<p>Operator-managed labels such as <code>app</code> and <code>app.kubernetes.io/*</code> are always present. Manifest annotations that the Operator requires, such as <code>cert-manager.io/allow-direct-injection: "true"</code>, take precedence over conflicting values in <code>controllerConfig.annotations</code>. That annotation must remain <code>true</code> so that <code>cainjector</code> can populate the webhook <code>caBundle</code> field from the TLS <code>Secret</code> object.</p>
+</div>
+<div class="paragraph">
+<p>When you remove a label or annotation from <code>controllerConfig</code>, the Operator removes that key from the <code>Certificate</code> <code>secretTemplate</code> field and from the <code>trust-manager-tls</code> <code>Secret</code> object when the Operator owns the key. The issued certificate material is not rotated solely because metadata changed.</p>
+</div>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have enabled the <code>TrustManager</code> and created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see "Install the trust-manager operand".</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Edit the <code>TrustManager</code> CR by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc edit trustmanagers.operator.openshift.io cluster</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Configure <code>spec.controllerConfig</code>, as shown in the following example:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">controllerConfig</span><span class="pi">:</span>
+    <span class="na">labels</span><span class="pi">:</span>
+      <span class="na">environment</span><span class="pi">:</span> <span class="s">production</span>
+      <span class="na">team</span><span class="pi">:</span> <span class="s">platform</span>
+    <span class="na">annotations</span><span class="pi">:</span>
+      <span class="s">example.com/managed-by</span><span class="pi">:</span> <span class="s">cert-manager-operator</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span> <span class="pi">{}</span>
+<span class="c1"># ...</span></code></pre>
+</div>
+</div>
+</li>
+</ol>
+</div>
+<div class="olist arabic">
+<div class="title">Verification</div>
+<ol class="arabic">
+<li>
+<p>Confirm that the webhook <code>Certificate</code> object includes the metadata on <code>secretTemplate</code> by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get certificate trust-manager <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.secretTemplate}'</span> | jq</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Confirm that the <code>trust-manager-tls</code> <code>Secret</code> object has the same labels by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get secret trust-manager-tls <span class="nt">--show-labels</span></code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Confirm that the <code>trust-manager-tls</code> <code>Secret</code> object has the same annotations by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get secret trust-manager-tls <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.metadata.annotations}'</span> | jq</code></pre>
+</div>
+</div>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="cert-manager-trust-manager-tls-security-profile_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-tls-security-profile_cert-manager-trust-manager"></a>Applying the cluster TLS security profile to trust-manager</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>You can apply the cluster TLS security profile to the <code>trust-manager</code> validating webhook so that the webhook uses the same TLS settings as the rest of the cluster.</p>
+</div>
+<div class="paragraph">
+<p>When the cluster <code>APIServer</code> <code>tlsAdherence</code> policy requires honoring the cluster profile, the Operator injects the matching TLS arguments into the <code>trust-manager</code> deployment. When adherence does not require enforcement, or the <code>APIServer</code> resource is unavailable, the Operator removes previously injected profile TLS arguments.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>TLS profile enforcement for <code>trust-manager</code> depends on the cluster <code>apiserver.config.openshift.io/cluster</code> object and its <code>tlsAdherence</code> and <code>tlsSecurityProfile</code> fields. For broader cert-manager operand TLS adherence behavior, see the cert-manager Operator for Red Hat OpenShift release notes for cluster TLS security profile support.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have enabled the <code>TrustManager</code> add-on and created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see "Install the trust-manager operand".</p>
+</li>
+<li>
+<p>The cluster exposes <code>apiserver.config.openshift.io/cluster</code> with a TLS security profile that your organization requires.</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Inspect the current cluster TLS configuration by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc get apiserver cluster <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.tlsSecurityProfile}{"\n"}{.spec.tlsAdherence}{"\n"}'</span></code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Set the cluster TLS security profile and adherence policy according to your platform documentation so that component TLS adherence is required for non-legacy components.</p>
+</li>
+<li>
+<p>Wait for the cert-manager Operator for Red Hat OpenShift to reconcile the <code>trust-manager</code> deployment.</p>
+</li>
+</ol>
+</div>
+<div class="olist arabic">
+<div class="title">Verification</div>
+<ol class="arabic">
+<li>
+<p>Confirm that the <code>trust-manager</code> container arguments include the profile-derived TLS flags by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get deploy trust-manager <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.template.spec.containers[0].args}'</span> | jq</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Example flags for a TLS 1.2 profile include webhook cipher-suite and minimum-version arguments derived from the active cluster profile. For TLS 1.3 profiles, cipher-suite flags are omitted because they are not applicable.</p>
+</div>
+</li>
+<li>
+<p>Confirm that the <code>trust-manager</code> pods rolled out after the profile change and that the <code>Ready</code> condition remains <code>True</code>.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="cert-manager-trust-manager-network-policies_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-network-policies_cert-manager-trust-manager"></a>Network policies for the trust-manager operand</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>The cert-manager Operator for Red Hat OpenShift automatically creates <code>NetworkPolicy</code> objects that control traffic to and from <code>trust-manager</code> pods. You cannot enable or disable these policies by using the <code>TrustManager</code> CR.</p>
+</div>
+<div class="paragraph">
+<p>When the <code>TrustManager</code> CR named <code>cluster</code> exists, the cert-manager Operator for Red Hat OpenShift creates four <code>NetworkPolicy</code> objects in the <code>cert-manager</code> namespace for <code>trust-manager</code> pods. These policies are applied automatically. There is no field on the <code>TrustManager</code> CR to enable or disable them, and they do not follow <code>CertManager.spec.defaultNetworkPolicy</code>.</p>
+</div>
+<div class="paragraph">
+<p>The policies select only pods labeled <code>app: cert-manager-trust-manager</code>. Other workloads in the namespace, including core cert-manager pods, are unaffected.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 2. Network policies for <code>trust-manager</code></caption>
+<colgroup>
+<col style="width: 40%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">NetworkPolicy</th>
+<th class="tableblock halign-left valign-top">Traffic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>trust-manager-deny-all</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Default deny for ingress and egress</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>trust-manager-allow-egress-to-api-server</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Allow egress TCP 443 and 6443</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>trust-manager-allow-ingress-to-webhook</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Allow ingress TCP 6443</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>trust-manager-allow-ingress-to-metrics</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Allow ingress TCP 9402</p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Deleting the <code>TrustManager</code> CR does not remove these network policies. If you need a complete cleanup, delete the policies manually after you remove the CR.</p>
+</div>
+<div class="paragraph">
+<p>If you edit or delete one of these reserved policies, the Operator restores the desired policy on the next reconcile.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="ulist">
+<div class="title">Prerequisites</div>
+<ul>
+<li>
+<p>You have access to the cluster with <code>cluster-admin</code> privileges.</p>
+</li>
+<li>
+<p>You have installed the cert-manager Operator for Red Hat OpenShift.</p>
+</li>
+<li>
+<p>You have created the <code>TrustManager</code> custom resource (CR) named <code>cluster</code>. For more information, see <a href="../../security/cert_manager_operator/cert-manager-trust-manager.html#cert-manager-trust-manager-install_cert-manager-trust-manager">Install the trust-manager operand</a>.</p>
+</li>
+</ul>
+</div>
+<div class="olist arabic">
+<div class="title">Procedure</div>
+<ol class="arabic">
+<li>
+<p>Create a YAML file, such as <code>trustmanager-cluster.yaml</code>, that defines the <code>TrustManager</code> custom resource (CR):</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span> <span class="pi">{}</span></code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Apply the YAML file to create the <code>TrustManager</code> CR:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc create <span class="nt">-f</span> trustmanager-cluster.yaml</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>After you create the CR, the Operator automatically creates and applies the network policies for <code>trust-manager</code>.</p>
+</div>
+</li>
+<li>
+<p>Optional: List the policies after the CR is <code>Ready</code> by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get networkpolicy <span class="se">\</span>
+  trust-manager-deny-all <span class="se">\</span>
+  trust-manager-allow-egress-to-api-server <span class="se">\</span>
+  trust-manager-allow-ingress-to-webhook <span class="se">\</span>
+  trust-manager-allow-ingress-to-metrics</code></pre>
+</div>
+</div>
+</li>
+</ol>
+</div>
+<div class="olist arabic">
+<div class="title">Verification</div>
+<ol class="arabic">
+<li>
+<p>Confirm that each policy selects <code>app: cert-manager-trust-manager</code> by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc <span class="nt">-n</span> cert-manager get networkpolicy trust-manager-deny-all <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.podSelector}'</span> | jq</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Confirm that <code>Bundle</code> admission and target writes still succeed with the policies present. For example, create a <code>Bundle</code> object that writes a target <code>ConfigMap</code> object and verify that the target is synced.</p>
+</li>
+<li>
+<p>Optional: Confirm that <code>trust-manager</code> metrics remain reachable on TCP 9402 from a permitted client in the cluster.</p>
+</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="sect1">
 <h2 id="cert-manager-trust-manager-uninstall_cert-manager-trust-manager"><a class="anchor" href="#cert-manager-trust-manager-uninstall_cert-manager-trust-manager"></a>Uninstall the trust-manager operand</h2>
 <div class="sectionbody">
 <div class="paragraph _abstract">
@@ -3965,23 +4688,6 @@ example-bundle   1      4m25s</span></code></pre>
 <div class="paragraph _abstract">
 <p>You can configure the behavior of the trust-manager operand by modifying the <code>TrustManager</code> custom resource (CR).</p>
 </div>
-<div class="admonitionblock important">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-important" title="Important"></i>
-</td>
-<td class="content">
-<div class="paragraph">
-<p>Distributing certificates by using trust manager is a Technology Preview feature only. Technology Preview features are not supported with Red&#160;Hat production service level agreements (SLAs) and might not be functionally complete. Red Hat does not recommend using them in production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.</p>
-</div>
-<div class="paragraph">
-<p>For more information about the support scope of Red Hat Technology Preview features, see <a href="https://access.redhat.com/support/offerings/techpreview/">Technology Preview Features Support Scope</a>.</p>
-</div>
-</td>
-</tr>
-</table>
-</div>
 <div class="paragraph">
 <p>The following table lists the parameters for configuring trust-manager settings.</p>
 </div>
@@ -4000,17 +4706,17 @@ example-bundle   1      4m25s</span></code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.controllerConfig.labels</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>object</code></p></td>
-<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Optional. Specifies a list of key-value pairs to apply as labels to all resources created for the trust manager deployment.</p>
-</div></div></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.controllerConfig.annotations</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>object</code></p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p>Optional. Specifies a list of key-value pairs to apply as annotations to all resources created for the trust manager deployment.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.controllerConfig.labels</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>object</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Specifies a list of key-value pairs to apply as labels to all resources created for the trust manager deployment.</p>
 </div></div></td>
 </tr>
 <tr>
@@ -4056,10 +4762,10 @@ example-bundle   1      4m25s</span></code></pre>
 </div></div></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.logLevel</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>integer</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.filterNonCACerts</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
-<p>Optional. Specifies the verbosity of trust manager logging. The minimum value is <code>1</code> and the maximum value is <code>5</code>. The default value is <code>1</code>.</p>
+<p>Optional. Filters non-CA certificates from trust bundles. Allowed values are <code>Enabled</code> and <code>Disabled</code>. The default value is <code>Enabled</code>.</p>
 </div></div></td>
 </tr>
 <tr>
@@ -4067,6 +4773,13 @@ example-bundle   1      4m25s</span></code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
 <p>Optional. Specifies the output format for trust manager logging. The supported formats are <code>text</code> and <code>json</code>. The default value is <code>text</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.logLevel</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>integer</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Specifies the verbosity of trust manager logging. The minimum value is <code>1</code> and the maximum value is <code>5</code>. The default value is <code>1</code>.</p>
 </div></div></td>
 </tr>
 <tr>
@@ -4119,6 +4832,13 @@ example-bundle   1      4m25s</span></code></pre>
 </div></div></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.targetNamespaces</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>array</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Limits the namespaces where <code>trust-manager</code> writes <code>Bundle</code> targets. When empty or omitted, targets can be written in all namespaces that match the <code>Bundle</code> selector. Maximum 50 namespaces. Removing a namespace from the list does not delete existing targets.</p>
+</div></div></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.tolerations</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>array</code></p></td>
 <td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
@@ -4146,8 +4866,138 @@ example-bundle   1      4m25s</span></code></pre>
 </table>
 </div></div></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>object</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Configures the cert-manager <code>Certificate</code> object used for the <code>trust-manager</code> validating webhook.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.approverPolicy.bootstrapResources</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Creates or removes the webhook <code>CertificateRequestPolicy</code> object and related RBAC. Allowed values are <code>Enabled</code> and <code>Disabled</code>. The default value is <code>Enabled</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.certificateDuration</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Requested lifetime of the webhook certificate. Minimum <code>1h</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.certificateRenewBefore</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Renew-before interval. Minimum <code>5m</code>. Must be shorter than the certificate lifetime.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.certificateSignatureAlgorithm</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Must match the private key algorithm. The default value is <code>PureEd25519</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.issuerRef</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>object</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. References an <code>Issuer</code> or <code>ClusterIssuer</code> object for the webhook certificate. When unset, the Operator uses a self-signed <code>Issuer</code> object. The issuer must populate <code>ca.crt</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.privateKeyAlgorithm</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Allowed values are <code>RSA</code>, <code>ECDSA</code>, and <code>Ed25519</code>. The default value is <code>Ed25519</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.privateKeyRotationPolicy</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Allowed values are <code>Always</code> and <code>Never</code>. The default value is <code>Always</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>spec.trustManagerConfig.webhookTLS.certManager.privateKeySize</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>integer</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Optional. Key size for <code>RSA</code> or <code>ECDSA</code>. Ignored for <code>Ed25519</code>.</p>
+</div></div></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>status.certificateRequestPolicy</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>string</code></p></td>
+<td class="tableblock halign-left valign-top"><div class="content"><div class="paragraph">
+<p>Name of the bootstrapped <code>CertificateRequestPolicy</code> object when bootstrap is enabled. Empty when bootstrap is disabled.</p>
+</div></div></td>
+</tr>
 </tbody>
 </table>
+<div class="listingblock">
+<div class="title">Example <code>TrustManager</code> custom resource that uses the additional configuration fields</div>
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="yaml"><span class="na">apiVersion</span><span class="pi">:</span> <span class="s">operator.openshift.io/v1alpha1</span>
+<span class="na">kind</span><span class="pi">:</span> <span class="s">TrustManager</span>
+<span class="na">metadata</span><span class="pi">:</span>
+  <span class="na">name</span><span class="pi">:</span> <span class="s">cluster</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">controllerConfig</span><span class="pi">:</span>
+    <span class="na">labels</span><span class="pi">:</span>
+      <span class="na">environment</span><span class="pi">:</span> <span class="s">production</span>
+      <span class="na">team</span><span class="pi">:</span> <span class="s">platform</span>
+    <span class="na">annotations</span><span class="pi">:</span>
+      <span class="s">example.com/managed-by</span><span class="pi">:</span> <span class="s">cert-manager-operator</span>
+  <span class="na">trustManagerConfig</span><span class="pi">:</span>
+    <span class="na">logLevel</span><span class="pi">:</span> <span class="m">2</span>
+    <span class="na">logFormat</span><span class="pi">:</span> <span class="s">text</span>
+    <span class="na">trustNamespace</span><span class="pi">:</span> <span class="s">cert-manager</span>
+    <span class="na">targetNamespaces</span><span class="pi">:</span>
+    <span class="pi">-</span> <span class="s">app-frontend</span>
+    <span class="pi">-</span> <span class="s">app-backend</span>
+    <span class="na">filterExpiredCertificates</span><span class="pi">:</span> <span class="s">Enabled</span>
+    <span class="na">filterNonCACerts</span><span class="pi">:</span> <span class="s">Enabled</span>
+    <span class="na">secretTargets</span><span class="pi">:</span>
+      <span class="na">policy</span><span class="pi">:</span> <span class="s">Custom</span>
+      <span class="na">authorizedSecrets</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s">my-trust-bundle</span>
+    <span class="na">defaultCAPackage</span><span class="pi">:</span>
+      <span class="na">policy</span><span class="pi">:</span> <span class="s">Enabled</span>
+    <span class="na">webhookTLS</span><span class="pi">:</span>
+      <span class="na">certManager</span><span class="pi">:</span>
+        <span class="na">certificateDuration</span><span class="pi">:</span> <span class="s">8760h</span>
+        <span class="na">certificateRenewBefore</span><span class="pi">:</span> <span class="s">720h</span>
+        <span class="na">privateKeyAlgorithm</span><span class="pi">:</span> <span class="s">Ed25519</span>
+        <span class="na">privateKeyRotationPolicy</span><span class="pi">:</span> <span class="s">Always</span>
+        <span class="na">certificateSignatureAlgorithm</span><span class="pi">:</span> <span class="s">PureEd25519</span>
+        <span class="c1"># Optional custom issuer; omit to use the Operator self-signed Issuer.</span>
+        <span class="c1"># issuerRef:</span>
+        <span class="c1">#   name: my-webhook-ca</span>
+        <span class="c1">#   kind: ClusterIssuer</span>
+        <span class="c1">#   group: cert-manager.io</span>
+      <span class="na">approverPolicy</span><span class="pi">:</span>
+        <span class="na">bootstrapResources</span><span class="pi">:</span> <span class="s">Enabled</span></code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1 _additional-resources">
+<h2 id="additional-resources_cert-manager-trust-manager"><a class="anchor" href="#additional-resources_cert-manager-trust-manager"></a>Additional resources</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><a href="https://cert-manager.io/docs/trust/trust-manager/#usage">trust-manager usage</a></p>
+</li>
+<li>
+<p><a href="../../security/cert_manager_operator/cert-manager-trust-manager.html#cert-manager-trust-manager-install_cert-manager-trust-manager">Install the trust-manager operand</a></p>
+</li>
+</ul>
+</div>
 </div>
 </div>
       </div>
