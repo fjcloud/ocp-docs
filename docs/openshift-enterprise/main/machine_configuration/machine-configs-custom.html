@@ -3477,6 +3477,7 @@
 <li><a href="#create-a-kubeletconfig-crd-to-edit-kubelet-parameters_machine-configs-custom">Create a KubeletConfig CR to edit kubelet parameters</a></li>
 <li><a href="#create-a-containerruntimeconfig_machine-configs-custom">Create a ContainerRuntimeConfig CR to edit CRI-O parameters</a></li>
 <li><a href="#config-container-runtime_machine-configs-custom">Configuring the container runtime</a></li>
+<li><a href="#config-container-runtime-update_machine-configs-custom">Changing the container runtime to crun for updated clusters</a></li>
 <li><a href="#set-the-default-max-container-root-partition-size-for-overlay-with-crio_machine-configs-custom">Setting the default maximum container root partition size for Overlay with CRI-O</a></li>
 <li><a href="#create-crio-default-capabilities_machine-configs-custom">Creating a drop-in file for the default CRI-O capabilities</a></li>
 <li><a href="#additional-resources_machine-configs-custom">Additional resources</a></li>
@@ -4283,10 +4284,10 @@ worker  rendered-worker-169  False    True      False     3             1       
 </table>
 </div>
 <div class="paragraph">
-<p>Starting in OpenShift Container Platform 4.18, crun is the default container runtime for new installations. You can change between the runtimes by using a <code>ContainerRuntimeConfig</code> object, as described in the following procedure. Changing the container runtime affects new workloads only. Existing workloads continue to use their existing container runtime.</p>
+<p>Starting in OpenShift Container Platform 4.18, crun is the default container runtime for new installations. You can change between the runtimes for existing and new workloads by using a <code>ContainerRuntimeConfig</code> object, as described in the following procedure.</p>
 </div>
 <div class="paragraph">
-<p>If you updated your cluster from OpenShift Container Platform 4.17, the runC container runtime remains unchanged as the default. During the upgrade, two <code>MachineConfig</code> objects, one for the control plane nodes and one for the worker nodes, were created to override the new default runtime. You can migrate the container runtime to crun, on a schedule of your choosing, by removing either or both of the <code>MachineConfig</code> objects.</p>
+<p>If your cluster used OpenShift Container Platform 4.17.11 or a later 4.17.z release, whether it was installed on 4.17 or updated to it, the runC container runtime remains unchanged as the default after updating to 4.18. You can migrate the container runtime for existing and new workloads to crun, on a schedule of your choosing, by removing specific <code>MachineConfig</code> objects. For more information, see "Changing the container runtime to crun for updated clusters".</p>
 </div>
 <div class="admonitionblock important">
 <table>
@@ -4305,35 +4306,14 @@ worker  rendered-worker-169  False    True      False     3             1       
 </tr>
 </table>
 </div>
-<div class="ulist">
-<div class="title">Procedure</div>
-<ul>
-<li>
-<p>If your cluster is updated from OpenShift Container Platform 4.17, you can use the crun container runtime by deleting the following <code>MachineConfig</code> objects:</p>
-<div class="ulist">
-<ul>
-<li>
-<p>Migrate your worker nodes to crun by running the following command:</p>
-<div class="listingblock">
-<div class="content">
-<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc delete machineconfig 00-override-worker-generated-crio-default-container-runtime</code></pre>
+<div class="paragraph">
+<p>For any OpenShift Container Platform 4.18 or greater cluster, you can configure crun or runC as the container runtime for specific nodes by creating a container runtime configuration as shown in the following procedure.</p>
 </div>
+<div class="paragraph">
+<p>When you create the container runtime config object, the Machine Config Operator (MCO) drains and reboots every node in the affected machine config pool. All of the workloads on those nodes are terminated and recreated with the new container runtime.</p>
 </div>
-</li>
-<li>
-<p>Migrate your control plane nodes to crun by running the following command:</p>
-<div class="listingblock">
-<div class="content">
-<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc delete machineconfig 00-override-master-generated-crio-default-container-runtime</code></pre>
-</div>
-</div>
-</li>
-</ul>
-</div>
-</li>
-<li>
-<p>For any OpenShift Container Platform 4.18 or greater cluster, you can configure crun or runC as the container runtime for specific nodes by creating a container runtime configuration:</p>
 <div class="olist arabic">
+<div class="title">Procedure</div>
 <ol class="arabic">
 <li>
 <p>Create a YAML file for the <code>ContainerRuntimeConfig</code> CR:</p>
@@ -4370,7 +4350,7 @@ worker  rendered-worker-169  False    True      False     3             1       
 </div>
 </li>
 <li>
-<p>Create the <code>ContainerRuntimeConfig</code> CR:</p>
+<p>Create the <code>ContainerRuntimeConfig</code> CR by running the following command:</p>
 <div class="listingblock">
 <div class="content">
 <pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc create <span class="nt">-f</span> &lt;file_name&gt;.yaml</code></pre>
@@ -4379,47 +4359,158 @@ worker  rendered-worker-169  False    True      False     3             1       
 </li>
 </ol>
 </div>
-</li>
-</ul>
-</div>
-<div class="olist arabic">
+<div class="ulist">
 <div class="title">Verification</div>
-<ol class="arabic">
+<ul>
 <li>
 <p>After the nodes return to a ready state, open an <code>oc debug</code> session to a node by running the following command:</p>
 <div class="listingblock">
 <div class="content">
-<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc debug node/&lt;node_name&gt;</code></pre>
-</div>
-</div>
-</li>
-<li>
-<p>Set <code>/host</code> as the root directory within the debug shell by running the following command:</p>
-<div class="listingblock">
-<div class="content">
-<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">sh-5.1#</span><span class="w"> </span><span class="nb">chroot</span> /host</code></pre>
-</div>
-</div>
-</li>
-<li>
-<p>Check the container runtime by using the following command:</p>
-<div class="listingblock">
-<div class="content">
-<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">sh-5.1#</span><span class="w"> </span>crio status config | <span class="nb">grep </span>default_runtime</code></pre>
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc debug node/&lt;node_name&gt; <span class="nt">--</span> <span class="nb">chroot</span> /host crio status config | <span class="nb">grep </span>default_runtime</code></pre>
 </div>
 </div>
 <div class="listingblock">
 <div class="title">Example output</div>
 <div class="content">
-<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="go">INFO[2026-01-27 23:09:18.413462914Z] Starting CRI-O, version: 1.30.14-6.rhaos4.17.gitfa27f6f.el9, git: unknown(clean)
-    default_runtime = "runc"</span></code></pre>
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="go">    default_runtime = "runc"</span></code></pre>
 </div>
 </div>
 <div class="paragraph">
 <p>The <code>default_runtime</code> parameter specifies the container runtime that OpenShift Container Platform uses for new workloads on this node, either <code>crun</code> or <code>runc</code>, depending on what you have configured.</p>
 </div>
 </li>
-</ol>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="config-container-runtime-update_machine-configs-custom"><a class="anchor" href="#config-container-runtime-update_machine-configs-custom"></a>Changing the container runtime to crun for updated clusters</h2>
+<div class="sectionbody">
+<div class="paragraph _abstract">
+<p>You can override the default runC container runtime and use crun on clusters that used specific versions of OpenShift Container Platform 4.17.z by deleting specific <code>MachineConfig</code> objects.</p>
+</div>
+<div class="paragraph">
+<p>Starting in OpenShift Container Platform 4.18, crun is the default container runtime for new installations. However, if your cluster used OpenShift Container Platform 4.17.11 or a later 4.17.z release, whether it was installed on 4.17 or updated to it, after you updated the cluster to 4.18, the container runtime remained as runC.</p>
+</div>
+<div class="paragraph">
+<p>This is because the Machine Config Operator (MCO) created two <code>MachineConfig</code> objects, <code>00-override-master-generated-crio-default-container-runtime</code> and <code>00-override-worker-generated-crio-default-container-runtime</code>, that kept runC as the default container runtime on control plane and worker nodes respectively. Custom machine config pools retained runC through the worker object.</p>
+</div>
+<div class="paragraph">
+<p>You can migrate the container runtime for existing and new workloads on these clusters to crun, on a schedule of your choosing, by removing either or both of the override <code>MachineConfig</code> objects.</p>
+</div>
+<div class="admonitionblock important">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-important" title="Important"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>When you remove one of the override <code>MachineConfig</code> objects, the Machine Config Operator (MCO) drains and reboots every node in the affected machine config pool. All of the workloads on those nodes are terminated and recreated with the new container runtime.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>To check whether your cluster has these objects, you can run the following command:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc get machineconfig <span class="nt">-o</span> name | <span class="nb">grep </span>generated-crio-default-container-runtime</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>These machine config objects remain after updates to 4.18 and later releases, including 5.0.</p>
+</div>
+<div class="ulist">
+<div class="title">Procedure</div>
+<ul>
+<li>
+<p>Migrate your worker and custom nodes to crun by running the following command to delete the worker override <code>MachineConfig</code> object:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc delete machineconfig 00-override-worker-generated-crio-default-container-runtime</code></pre>
+</div>
+</div>
+</li>
+<li>
+<p>Migrate your control plane nodes to crun by running the following command to delete the control plane override <code>MachineConfig</code> object:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc delete machineconfig 00-override-master-generated-crio-default-container-runtime</code></pre>
+</div>
+</div>
+</li>
+</ul>
+</div>
+<div class="ulist">
+<div class="title">Verification</div>
+<ul>
+<li>
+<p>After the nodes return to a ready state, check the default container runtime on a node by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc debug node/&lt;node_name&gt; <span class="nt">--</span> <span class="nb">chroot</span> /host crio status config | <span class="nb">grep </span>default_runtime</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Replace <code>&lt;node_name&gt;</code> with the name of a node.</p>
+</div>
+<div class="listingblock">
+<div class="title">Example output</div>
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="go">    default_runtime = "crun"</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>default_runtime</code> parameter specifies the container runtime that OpenShift Container Platform uses for new and existing workloads on this node.</p>
+</div>
+</li>
+<li>
+<p>Check that the workloads on a node are being managed crun by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc debug node/&lt;node_name&gt; <span class="nt">--</span> <span class="nb">chroot</span> /host crun list</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Replace <code>&lt;node_name&gt;</code> with the name of a node.</p>
+</div>
+<div class="listingblock">
+<div class="title">Expected output</div>
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="go">NAME                                                   PID       STATUS   BUNDLE PATH                                                                    CREATED                        OWNER
+99ee241bf715ad0b03b26814f2274451f77d13863 9890fb9be99f 16545     running  /run/containers/storage/overlay-containers/99ee241b1f77d19890fb9be99f/userdata 2026-11-24T22:22:12.846952Z    root
+2b3925a9189fe193a2388ea5ac72320c7202d12211adb47e2af214 0         stopped  /run/containers/storage/overlay-containers/2b3928ee26b821adb47e2af214/userdata 2026-11-24T22:22:02.900037Z    root
+</span><span class="gp">#</span><span class="w"> </span>...</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>This output lists all of the workloads running on the node, which are being managed by crun.</p>
+</div>
+</li>
+<li>
+<p>Check that the workloads on a node are not being managed runC by running the following command:</p>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="gp">$</span><span class="w"> </span>oc debug node/&lt;node_name&gt; <span class="nt">--</span> <span class="nb">chroot</span> /host runc list</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Replace <code>&lt;node_name&gt;</code> with the name of a node.</p>
+</div>
+<div class="listingblock">
+<div class="title">Expected output</div>
+<div class="content">
+<pre class="rouge highlight nowrap"><code data-lang="terminal"><span class="go">NAME                                                   PID       STATUS   BUNDLE PATH                                                                                   CREATED                        OWNER</span></code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The empty list in the output indicates that runC is not being used on the node.</p>
+</div>
+</li>
+</ul>
 </div>
 </div>
 </div>
@@ -4630,6 +4721,9 @@ ctr-level    5m45s</span></code></pre>
 <ul>
 <li>
 <p><a href="../nodes/containers/nodes-containers-using.html#nodes-containers-runtimes">About the container engine and container runtime</a></p>
+</li>
+<li>
+<p><a href="../machine_configuration/machine-configs-custom.html#config-container-runtime-update_machine-configs-custom">Changing the container runtime to crun for updated clusters</a></p>
 </li>
 </ul>
 </div>
